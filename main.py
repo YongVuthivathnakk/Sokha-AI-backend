@@ -1,8 +1,13 @@
 from fastapi import FastAPI
 
-app = FastAPI()
+app = FastAPI(title="Sokha-AI-backend")
 
 
 @app.get("/")
-def read_root():
-    return {"message": "Hello FastAPI"}
+def root():
+    return {"message": "Sokha-AI backend is running"}
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
