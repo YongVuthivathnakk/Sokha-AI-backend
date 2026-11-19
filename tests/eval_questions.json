@@ -1,0 +1,117 @@
+[
+  {
+    "q": "How much is WERead VIP per year?",
+    "expected_doc": "WERead Business Plan (English)",
+    "expected_chunk": "weread_bp_en_chunk_004"
+  },
+  {
+    "q": "តម្លៃ VIP WERead មួយខែប៉ុន្មាន?",
+    "expected_doc": "ផែនការអាជីវកម្ម WERead",
+    "expected_chunk": "weread_agent_guide_chunk_004"
+  },
+  {
+    "q": "What are the three WERead agent levels and their prices?",
+    "expected_doc": "ផែនការអាជីវកម្ម WERead",
+    "expected_chunk": "weread_agent_guide_chunk_004"
+  },
+  {
+    "q": "ទុនវិនិយោគហាង WEBuy ទំហំតូចប៉ុន្មាន?",
+    "expected_doc": "គម្រូអាជីវកម្មហាងលក់រាយ",
+    "expected_chunk": "webuy_retail_chunk_004"
+  },
+  {
+    "q": "How many VIP and registered users did WERead have in Cambodia?",
+    "expected_doc": "WERead Business Model Canvas",
+    "expected_chunk": "weread_bmc_chunk_007"
+  },
+  {
+    "q": "តើហាងកាហ្វេគួរកំណត់តម្លៃទាបជាងប្រេនប៉ុន្មាន%?",
+    "expected_doc": "ផែនការអាជីវកម្ម ហាងកាហ្វេ",
+    "expected_chunk": "cafe_bp_chunk_007"
+  },
+  {
+    "q": "What is the Parking Cafe break-even point?",
+    "expected_doc": "ផែនការអាជីវកម្មហាងកាហ្វេ Parking Cafe",
+    "expected_chunk": "parking_cafe_chunk_004"
+  },
+  {
+    "q": "Who founded WERead?",
+    "expected_doc": "WERead Business Model Canvas",
+    "expected_chunk": "weread_bmc_chunk_009"
+  },
+  {
+    "q": "When was Camazoon established?",
+    "expected_doc": "WERead Business Plan (English)",
+    "expected_chunk": "weread_bp_en_chunk_003"
+  },
+  {
+    "q": "What features does WERead offer?",
+    "expected_doc": "WERead Business Model Canvas",
+    "expected_chunk": "weread_bmc_chunk_006"
+  },
+  {
+    "q": "How much does producing one WERead book summary cost?",
+    "expected_doc": "WERead Business Plan (English)",
+    "expected_chunk": "weread_bp_en_chunk_007"
+  },
+  {
+    "q": "What is the WERead expansion roadmap?",
+    "expected_doc": "WERead Business Model Canvas",
+    "expected_chunk": "weread_bmc_chunk_010"
+  },
+  {
+    "q": "Who are the target customers of WEBuy?",
+    "expected_doc": "គម្រូអាជីវកម្មហាងលក់រាយ",
+    "expected_chunk": "webuy_retail_chunk_003"
+  },
+  {
+    "q": "តើក្រុមហ៊ុន WEBuy ជួយម្ចាស់ហាងអ្វីខ្លះ?",
+    "expected_doc": "គម្រូអាជីវកម្មហាងលក់រាយ",
+    "expected_chunk": "webuy_retail_chunk_005"
+  },
+  {
+    "q": "តើហាងកាហ្វេមានចំណូលប្រចាំខែប៉ុន្មាន?",
+    "expected_doc": "ផែនការអាជីវកម្ម ហាងកាហ្វេ",
+    "expected_chunk": "cafe_bp_chunk_010"
+  },
+  {
+    "q": "តើហាងកាហ្វេត្រូវទិញឧបករណ៍អ្វីខ្លះ?",
+    "expected_doc": "ផែនការអាជីវកម្ម ហាងកាហ្វេ",
+    "expected_chunk": "cafe_bp_chunk_009"
+  },
+  {
+    "q": "តើ Parking Cafe ផ្តល់ឧបករណ៍អ្វីខ្លះ?",
+    "expected_doc": "ផែនការអាជីវកម្មហាងកាហ្វេ Parking Cafe",
+    "expected_chunk": "parking_cafe_chunk_003"
+  },
+  {
+    "q": "តើ Parking Cafe បែងចែកប្រាក់ចំណេញដូចម្តេច?",
+    "expected_doc": "ផែនការអាជីវកម្មហាងកាហ្វេ Parking Cafe",
+    "expected_chunk": "parking_cafe_chunk_002"
+  },
+  {
+    "q": "តើ SWOT មានន័យដូចម្តេច?",
+    "expected_doc": "ផែនការអាជីវកម្មមួយសន្លឹក",
+    "expected_chunk": "one_page_bp_chunk_002"
+  },
+  {
+    "q": "តើហាងកាហ្វេគួរធ្វើទីផ្សារលើ Social Media ដូចម្តេច?",
+    "expected_doc": "យុទ្ធសាស្ត្រទីផ្សារហាងកាហ្វេនៅលើ Social Media",
+    "expected_chunk": "cafe_social_mkt_chunk_001"
+  },
+  {
+    "q": "What is the capital of France?",
+    "expected_doc": null,
+    "expected_chunk": null
+  },
+  {
+    "q": "តើភពអង្គារមានប្រជាជនប៉ុន្មាន?",
+    "expected_doc": null,
+    "expected_chunk": null
+  },
+  {
+    "q": "Who won the 2026 football World Cup?",
+    "expected_doc": null,
+    "expected_chunk": null
+  }
+]

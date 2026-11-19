@@ -1,8 +1,88 @@
-from fastapi import FastAPI
+from contextlib import asynccontextmanager
+import logging
 
-app = FastAPI()
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+import rag_core
+
+
+@asynccontextmanager
+async def lifespan(app):
+    app.state.rag_ready = False
+    try:
+        rag_core.ready_collection()
+        rag_core.get_model()
+        app.state.rag_ready = True
+    except Exception:
+        logging.getLogger(__name__).warning("RAG unavailable; run setup checks and index before serving questions.")
+    yield
+
+
+app = FastAPI(title="Sokha-AI-backend", lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware, allow_origins=rag_core.settings()["origins"],
+    allow_credentials=False, allow_methods=["GET", "POST"], allow_headers=["Content-Type"],
+)
+
+
+class AskRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    question: str = Field(min_length=1, max_length=4000, strict=True)
+    k: int = Field(default=4, ge=1, le=10, strict=True)
+
+    @field_validator("question")
+    @classmethod
+    def nonempty(cls, value):
+        if not value.strip():
+            raise ValueError("Question must not be empty.")
+        return value.strip()
+
+
+class Source(BaseModel):
+    doc_title: str
+    section: str
+    score: float
+
+
+class AskResponse(BaseModel):
+    answer: str
+    sources: list[Source]
 
 
 @app.get("/")
-def read_root():
-    return {"message": "Hello FastAPI"}
+def root():
+    return {"message": "Sokha-AI backend is running"}
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+
+@app.get("/ready")
+def ready():
+    if not getattr(app.state, "rag_ready", False):
+        raise HTTPException(503, "RAG is not ready. Run setup and indexing, then restart the server.")
+    try:
+        rag_core.ready_collection()
+    except Exception:
+        raise HTTPException(503, "Index is unavailable or outdated. Rebuild it and restart the server.") from None
+    return {"status": "ready"}
+
+
+@app.post("/ask", response_model=AskResponse)
+def ask(request: AskRequest):
+    if not getattr(app.state, "rag_ready", False):
+        raise HTTPException(503, "RAG is not ready. Run setup and indexing, then restart the server.")
+    try:
+        return rag_core.ask(request.question, request.k)
+    except rag_core.GenerationError as error:
+        raise HTTPException(502, str(error)) from None
+    except rag_core.RagError as error:
+        raise HTTPException(503, str(error)) from None
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from None
+    except Exception:
+        raise HTTPException(503, "Document search is temporarily unavailable.") from None
