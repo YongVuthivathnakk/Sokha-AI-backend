@@ -1,2 +1,9 @@
+# Web API
 fastapi
 uvicorn
+
+# RAG core
+sentence-transformers   # turns text into vectors (embeddings)
+chromadb                # stores the vectors and searches them
+google-genai            # calls the Gemini LLM
+python-dotenv           # reads the secret API key from .env
