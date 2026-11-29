@@ -41,7 +41,7 @@ def settings():
     if model not in {"BAAI/bge-m3", "intfloat/multilingual-e5-base"}:
         raise RagError("EMBEDDING_MODEL must be BAAI/bge-m3 or intfloat/multilingual-e5-base.")
     try:
-        threshold = float(os.getenv("MIN_SCORE", "0.35"))
+        threshold = float(os.getenv("MIN_SCORE", "0.45"))
     except ValueError:
         raise RagError("MIN_SCORE must be a number between -1 and 1.") from None
     if not math.isfinite(threshold) or not -1 <= threshold <= 1:
@@ -60,9 +60,27 @@ def settings():
 
 @lru_cache(maxsize=1)
 def _load_model():
+    model_name = settings()["model"]
+    from huggingface_hub import constants, snapshot_download
+    from huggingface_hub.errors import LocalEntryNotFoundError
     from sentence_transformers import SentenceTransformer
 
-    return SentenceTransformer(settings()["model"])
+    cache_folder = os.getenv("SENTENCE_TRANSFORMERS_HOME") or None
+    try:
+        cached_path = snapshot_download(model_name, cache_dir=cache_folder, local_files_only=True)
+    except LocalEntryNotFoundError:
+        cached_path = None
+    if cached_path:
+        try:
+            return SentenceTransformer(cached_path, local_files_only=True)
+        except OSError:
+            pass
+    if constants.HF_HUB_OFFLINE:
+        raise RagError("Embedding model is missing or incomplete in the local cache. Disable HF_HUB_OFFLINE and run indexing once with internet access.")
+    try:
+        return SentenceTransformer(model_name, cache_folder=cache_folder)
+    except OSError:
+        raise RagError("Cannot download the embedding model. Check your internet connection and DNS, then run indexing again.") from None
 
 
 def get_model():
@@ -149,9 +167,9 @@ def ready_collection():
         collection = get_client().get_collection(settings()["collection"], embedding_function=None)
     except NotFoundError:
         raise RagError("Index is missing. Run python rag_core.py index.") from None
-    rows, fingerprint = data_snapshot()
-    if (collection.metadata or {}).get("data_sha256") != fingerprint or collection.count() != len(rows):
-        raise RagError("Index is incomplete or data changed. Run python rag_core.py index.")
+    fingerprint = (collection.metadata or {}).get("data_sha256")
+    if not fingerprint or fingerprint == "indexing" or collection.count() == 0:
+        raise RagError("Index is incomplete. Run python rag_core.py index.")
     return collection
 
 
@@ -271,6 +289,8 @@ def main():
         sub = commands.add_parser(command)
         sub.add_argument("question")
         sub.add_argument("-k", type=int, default=4)
+        if command == "retrieve":
+            sub.add_argument("--html", action="store_true", help="Save a readable Khmer browser preview")
     args = parser.parse_args()
     try:
         settings()
@@ -278,7 +298,13 @@ def main():
             index()
         else:
             result = retrieve(args.question, args.k) if args.command == "retrieve" else ask(args.question, args.k)
-            print(json.dumps(result, ensure_ascii=False, indent=2))
+            if args.command == "retrieve" and args.html:
+                from retrieval_preview import write_preview
+
+                output = write_preview(args.question, result, ROOT / "outputs" / "khmer_retrieval.html")
+                print(f"Open in your browser: {output}")
+            else:
+                print(json.dumps(result, ensure_ascii=False, indent=2))
     except (RagError, ValueError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1

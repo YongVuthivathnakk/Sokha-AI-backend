@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 PACKAGES = (
-    "fastapi", "uvicorn", "sentence-transformers", "chromadb",
+    "fastapi", "uvicorn", "sentence-transformers", "huggingface-hub", "chromadb",
     "google-genai", "python-dotenv",
 )
 FIELDS = {
