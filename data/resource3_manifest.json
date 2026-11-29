@@ -1,0 +1,285 @@
+{
+  "source_folder": "C:\\Users\\Ann\\Documents\\data\\resouce3",
+  "documents": [
+    {
+      "source_file": "ការណែនាំពីការធ្វើទីផ្សារ.docx",
+      "source_sha256": "32488ba5c4fc41187600c4f50973aed8949497ffac94b45bcc136884d03c836b",
+      "tables": 0,
+      "sections": [
+        {
+          "file": "ការណែនាំពីការធ្វើទីផ្សារ--Section01.txt",
+          "characters": 370,
+          "sha256": "7d0b23b50681b1c49b5dfa0327b9e3931c3741bd6cdcac5ff339a27949dbaca9"
+        },
+        {
+          "file": "ការណែនាំពីការធ្វើទីផ្សារ--Section02.txt",
+          "characters": 447,
+          "sha256": "c40630dcf389006c92b2ed1afff1a7e0f23207d3457bc81783ee8d03082f2919"
+        },
+        {
+          "file": "ការណែនាំពីការធ្វើទីផ្សារ--Section03.txt",
+          "characters": 404,
+          "sha256": "663769de4078831486afad7ddb696579018fb31dc63413065a1ff8a94759054c"
+        },
+        {
+          "file": "ការណែនាំពីការធ្វើទីផ្សារ--Section04.txt",
+          "characters": 414,
+          "sha256": "28666e34831b824a459f7396785e94f4415eefe7ec0743003275780c81443906"
+        },
+        {
+          "file": "ការណែនាំពីការធ្វើទីផ្សារ--Section05.txt",
+          "characters": 412,
+          "sha256": "2001f62b0b194276e1dcd5f1cb364fdd05162daccd4f4924e685a71171879695"
+        },
+        {
+          "file": "ការណែនាំពីការធ្វើទីផ្សារ--Section06.txt",
+          "characters": 984,
+          "sha256": "c71f0e95a293115f113ff5a22480168db4a6d20073f4b7b23f14011d0dad15fe"
+        },
+        {
+          "file": "ការណែនាំពីការធ្វើទីផ្សារ--Section07.txt",
+          "characters": 1181,
+          "sha256": "237d7e7f34e681223086f53d8db5bbb5176a83489ef0fc949e0bc78b0eb356e5"
+        },
+        {
+          "file": "ការណែនាំពីការធ្វើទីផ្សារ--Section08.txt",
+          "characters": 598,
+          "sha256": "688b7ee7d70522e95083538783832ac56380d7993ca7929fa595b25568016bd1"
+        },
+        {
+          "file": "ការណែនាំពីការធ្វើទីផ្សារ--Section09.txt",
+          "characters": 391,
+          "sha256": "eb2cbb992bf3ef3b7ff70d849bca020cc5844c17dcbb84beee3aa4295a7782b5"
+        },
+        {
+          "file": "ការណែនាំពីការធ្វើទីផ្សារ--Section10.txt",
+          "characters": 571,
+          "sha256": "7f754b7046df7d73b518f96816c55f6f46157a1a85126edc73d382a61c906253"
+        },
+        {
+          "file": "ការណែនាំពីការធ្វើទីផ្សារ--Section11.txt",
+          "characters": 587,
+          "sha256": "81b5df27a44e2b70a6cc4b5f04164c31c0ce8e8c6ff34e5bcbc2a45c558972a3"
+        }
+      ],
+      "all_source_paragraphs_preserved": true
+    },
+    {
+      "source_file": "តារាងតាមដានការលក់.DOC",
+      "source_sha256": "a583c913556deb5c54bf4f0fad46c39e8404da290bbacbde152786cc0825de88",
+      "tables": 1,
+      "sections": [
+        {
+          "file": "តារាងតាមដានការលក់--Section01.txt",
+          "characters": 535,
+          "sha256": "facbc8501edbc0b941ee53637550281974d67dd50662c6f7fec2791f30d9c93f"
+        }
+      ],
+      "all_source_paragraphs_preserved": true
+    },
+    {
+      "source_file": "តារាងតាមដានអតិថិជន.DOC",
+      "source_sha256": "a887fc5d1b495f688b81abdebb64b7fa663b405a471de617ee177bda08397e3b",
+      "tables": 1,
+      "sections": [
+        {
+          "file": "តារាងតាមដានអតិថិជន--Section01.txt",
+          "characters": 241,
+          "sha256": "1fc21a49cdf4185754fe83999ecb69b7c984b511fd3a883fad81d4dfef1b4e82"
+        }
+      ],
+      "all_source_paragraphs_preserved": true
+    },
+    {
+      "source_file": "តារាងផែនការលក់.DOC",
+      "source_sha256": "b921aef9127bdbad2b5eeb2e45c5121cd1d25f54bee67e9638ab14d2169f6b64",
+      "tables": 1,
+      "sections": [
+        {
+          "file": "តារាងផែនការលក់--Section01.txt",
+          "characters": 1012,
+          "sha256": "2ee3548586c3560922a78ac182a6023ba22db546a6bd4699763bd5bcbff8ddca"
+        }
+      ],
+      "all_source_paragraphs_preserved": true
+    },
+    {
+      "source_file": "ផែនការចំណាយលើការលក់.DOC",
+      "source_sha256": "b70e9d580131ccaa639831d951055026601eb03f74f31434979d6295911c3db0",
+      "tables": 1,
+      "sections": [
+        {
+          "file": "ផែនការចំណាយលើការលក់--Section01.txt",
+          "characters": 1005,
+          "sha256": "d061f839c2843ee8ffa8da97e2faeb954dffac0959f05cfbb83684cd73e535a6"
+        }
+      ],
+      "all_source_paragraphs_preserved": true
+    },
+    {
+      "source_file": "ផែនការលក់ប្រចាំខែ.DOC",
+      "source_sha256": "994dd6c01b21c53b5a4121d2a0f15214897d23d3d12b4eb15854ab4e522c2e43",
+      "tables": 2,
+      "sections": [
+        {
+          "file": "ផែនការលក់ប្រចាំខែ--Section01.txt",
+          "characters": 1077,
+          "sha256": "48c8f00131f0030e2fe828040749511a67da7b187e3a97a16727bdaa3e61e1f3"
+        }
+      ],
+      "all_source_paragraphs_preserved": true
+    },
+    {
+      "source_file": "ផែនការលក់ប្រូម៉ូសិន.DOC",
+      "source_sha256": "ded94a7109995c728a4a3741b130937aff45b4b60d031bbd8985d50cedc3bca3",
+      "tables": 1,
+      "sections": [
+        {
+          "file": "ផែនការលក់ប្រូម៉ូសិន--Section01.txt",
+          "characters": 591,
+          "sha256": "872632b2c39490db66701bffd3d45a058a0035c2736a0eb1db2f32ff13096233"
+        }
+      ],
+      "all_source_paragraphs_preserved": true
+    },
+    {
+      "source_file": "យុទ្ធសាស្ត្រកំណត់តម្លៃ.docx",
+      "source_sha256": "4901591f411374940c72d15dc276b6835a969ae7ff6bd13bb2636c82512351db",
+      "tables": 0,
+      "sections": [
+        {
+          "file": "យុទ្ធសាស្ត្រកំណត់តម្លៃ--Section01.txt",
+          "characters": 478,
+          "sha256": "9744ce75712dac21aae96fd8180c28e0b1f6ef08fd50ddde0b392940e598ea47"
+        },
+        {
+          "file": "យុទ្ធសាស្ត្រកំណត់តម្លៃ--Section02.txt",
+          "characters": 508,
+          "sha256": "fe3166ac334a0c97a8e15ffd3f5bc6c3c2fc1bd34a83c7e460836c87ad8e8cba"
+        },
+        {
+          "file": "យុទ្ធសាស្ត្រកំណត់តម្លៃ--Section03.txt",
+          "characters": 534,
+          "sha256": "76c4e0445ae7524e8ad62c34b594f6ac8348b7670a29f89076c379375419d13c"
+        },
+        {
+          "file": "យុទ្ធសាស្ត្រកំណត់តម្លៃ--Section04.txt",
+          "characters": 420,
+          "sha256": "f65497876741e75a9754c3f77e7af097f978fcb6f14a9758308af0b8d5305dff"
+        },
+        {
+          "file": "យុទ្ធសាស្ត្រកំណត់តម្លៃ--Section05.txt",
+          "characters": 436,
+          "sha256": "7083041d9a8f1f98db50844f90d50f7ecc7d6d576a48ec4d2c5fc595dd360e52"
+        },
+        {
+          "file": "យុទ្ធសាស្ត្រកំណត់តម្លៃ--Section06.txt",
+          "characters": 403,
+          "sha256": "cac26fa99d6c86ac16f437dc2f3d78095dd79ef21f4456e827f30edc5353486f"
+        },
+        {
+          "file": "យុទ្ធសាស្ត្រកំណត់តម្លៃ--Section07.txt",
+          "characters": 318,
+          "sha256": "bd3c7c725b745f327d5d3dba24d997bd8c6a3568162670f24f299d9f492797ee"
+        },
+        {
+          "file": "យុទ្ធសាស្ត្រកំណត់តម្លៃ--Section08.txt",
+          "characters": 485,
+          "sha256": "15cc035715cb6f8ac83abe75f569395536390714eecbbb0252d9747b3c15829e"
+        },
+        {
+          "file": "យុទ្ធសាស្ត្រកំណត់តម្លៃ--Section09.txt",
+          "characters": 320,
+          "sha256": "c17bb20db0a76966af5a3df6b17b72714266a97f4dd7f497096f3acbdb7b40a1"
+        },
+        {
+          "file": "យុទ្ធសាស្ត្រកំណត់តម្លៃ--Section10.txt",
+          "characters": 434,
+          "sha256": "b5830820b94cb1f8fecc0a4fb9f88c61558e02ba0a0ac65dbad732e857e750c7"
+        },
+        {
+          "file": "យុទ្ធសាស្ត្រកំណត់តម្លៃ--Section11.txt",
+          "characters": 413,
+          "sha256": "03f1885ab1650cac827248ff33930f43fa43bac30a303a44b62fd2ff1dc0de8e"
+        },
+        {
+          "file": "យុទ្ធសាស្ត្រកំណត់តម្លៃ--Section12.txt",
+          "characters": 353,
+          "sha256": "7a68d6ba36dfe4d6325f96a7298eb9e5743f89183a8fe7cddcd1520203cf107f"
+        },
+        {
+          "file": "យុទ្ធសាស្ត្រកំណត់តម្លៃ--Section13.txt",
+          "characters": 452,
+          "sha256": "978a43b73c4564c2f092804bc2000dc44be3b259720e92d38ef249500fca2088"
+        }
+      ],
+      "all_source_paragraphs_preserved": true
+    },
+    {
+      "source_file": "យុទ្ធសាស្ត្រទីផ្សារ_5_ប្រភេទសម្រាប់ម្ចាស់អាជីវកម្មខ្នាតតូច.docx",
+      "source_sha256": "66100402bce4a7f39b4bc43946cf210e17f2ad843fe0748714f195d4c2985155",
+      "tables": 0,
+      "sections": [
+        {
+          "file": "យុទ្ធសាស្ត្រទីផ្សារ_5_ប្រភេទសម្រាប់ម្ចាស់អាជីវកម្មខ្នាតតូច--Section01.txt",
+          "characters": 495,
+          "sha256": "bc272b7c627b27e4f8afe370b518a7bdda9a740b17c17bb14d5d065c5a9e00d9"
+        },
+        {
+          "file": "យុទ្ធសាស្ត្រទីផ្សារ_5_ប្រភេទសម្រាប់ម្ចាស់អាជីវកម្មខ្នាតតូច--Section02.txt",
+          "characters": 992,
+          "sha256": "82492ce24c4f6cf140f243ba1c4a4a84f4f5a9d958fe8da16599bb2cb900f772"
+        },
+        {
+          "file": "យុទ្ធសាស្ត្រទីផ្សារ_5_ប្រភេទសម្រាប់ម្ចាស់អាជីវកម្មខ្នាតតូច--Section03.txt",
+          "characters": 669,
+          "sha256": "ffee7f1ca8ec6a31b1c0bb461428c040992e7d17e9d758dcc920681557aed9d1"
+        },
+        {
+          "file": "យុទ្ធសាស្ត្រទីផ្សារ_5_ប្រភេទសម្រាប់ម្ចាស់អាជីវកម្មខ្នាតតូច--Section04.txt",
+          "characters": 1010,
+          "sha256": "ef526039d38f1acaa70777d5e336f39faffc10856322c5644d9e4ea7fe10b304"
+        },
+        {
+          "file": "យុទ្ធសាស្ត្រទីផ្សារ_5_ប្រភេទសម្រាប់ម្ចាស់អាជីវកម្មខ្នាតតូច--Section05.txt",
+          "characters": 829,
+          "sha256": "453d541a3036396839033d1734a11dfee09b80f6ece1cd3eb86b6067f9feb1d2"
+        },
+        {
+          "file": "យុទ្ធសាស្ត្រទីផ្សារ_5_ប្រភេទសម្រាប់ម្ចាស់អាជីវកម្មខ្នាតតូច--Section06.txt",
+          "characters": 1010,
+          "sha256": "9dcf99272471a0ad5e51fc70eb5867a03b8dff66d73b329826a716f53be92f73"
+        },
+        {
+          "file": "យុទ្ធសាស្ត្រទីផ្សារ_5_ប្រភេទសម្រាប់ម្ចាស់អាជីវកម្មខ្នាតតូច--Section07.txt",
+          "characters": 321,
+          "sha256": "8119730403e96348b8c3cbe854bc3daf68adb0a04918d0bc327b9665d4859828"
+        },
+        {
+          "file": "យុទ្ធសាស្ត្រទីផ្សារ_5_ប្រភេទសម្រាប់ម្ចាស់អាជីវកម្មខ្នាតតូច--Section08.txt",
+          "characters": 347,
+          "sha256": "9ee1493619e3a1b1675d28ab89e40aa516cc64b10eae442a97a64df0dd83b973"
+        },
+        {
+          "file": "យុទ្ធសាស្ត្រទីផ្សារ_5_ប្រភេទសម្រាប់ម្ចាស់អាជីវកម្មខ្នាតតូច--Section09.txt",
+          "characters": 262,
+          "sha256": "7e55578905db1b91fadca8b98bbd0e8da77ee56e08385a99be76b9c364112d8b"
+        }
+      ],
+      "all_source_paragraphs_preserved": true
+    }
+  ],
+  "skipped_pdf_counterparts": [
+    {
+      "file": "ការណែនាំពីការធ្វើទីផ្សារ.pdf",
+      "preferred_source": "ការណែនាំពីការធ្វើទីផ្សារ.docx",
+      "reason": "Corresponding Word version selected; PDF extraction has Khmer character-order differences."
+    },
+    {
+      "file": "យុទ្ធសាស្ត្រទីផ្សារ_5_ប្រភេទសម្រាប់ម្ចាស់អាជីវកម្មខ្នាតតូច.pdf",
+      "preferred_source": "យុទ្ធសាស្ត្រទីផ្សារ_5_ប្រភេទសម្រាប់ម្ចាស់អាជីវកម្មខ្នាតតូច.docx",
+      "reason": "Corresponding Word version selected; PDF extraction has Khmer character-order differences."
+    }
+  ],
+  "total_sections": 39
+}

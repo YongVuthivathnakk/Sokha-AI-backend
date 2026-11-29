@@ -3,6 +3,7 @@ import logging
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 import rag_core
@@ -32,9 +33,11 @@ class AskRequest(BaseModel):
     question: str = Field(min_length=1, max_length=4000, strict=True)
     k: int = Field(default=4, ge=1, le=10, strict=True)
 
-    @field_validator("question")
+    @field_validator("question", mode="before")
     @classmethod
     def nonempty(cls, value):
+        if not isinstance(value, str):
+            return value
         if not value.strip():
             raise ValueError("Question must not be empty.")
         return value.strip()
@@ -52,8 +55,13 @@ class AskResponse(BaseModel):
 
 
 @app.get("/")
-def root():
-    return {"message": "Sokha-AI backend is running"}
+def read_root():
+    return {"message": "Hello FastAPI"}
+
+
+@app.get("/doc", include_in_schema=False)
+def docs_redirect():
+    return RedirectResponse(url="/docs")
 
 
 @app.get("/health")
@@ -68,7 +76,7 @@ def ready():
     try:
         rag_core.ready_collection()
     except Exception:
-        raise HTTPException(503, "Index is unavailable or outdated. Rebuild it and restart the server.") from None
+        raise HTTPException(503, "Index is unavailable or incomplete. Rebuild it and restart the server.") from None
     return {"status": "ready"}
 
 
