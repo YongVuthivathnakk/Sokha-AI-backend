@@ -186,7 +186,44 @@ class CoreTests(unittest.TestCase):
         result = self.generate_result({"answer": "$30/year [Source 1]", "grounded": True, "source_ids": [1, 1]})
         self.assertEqual(set(result), {"answer", "sources"})
         self.assertEqual(len(result["sources"]), 1)
-        self.assertEqual(set(result["sources"][0]), {"doc_title", "section", "score"})
+        self.assertEqual(set(result["sources"][0]),
+                         {"citation", "chunk_id", "doc_title", "section", "score", "text"})
+        self.assertEqual(result["sources"][0]["citation"], 1)
+
+    def test_citation_number_is_kept_and_passage_returned(self):
+        second = {"id": "b", "text": "Coffee costs $2.", "score": 0.8,
+                  "meta": {"doc_title": "Cafe", "section": "Costs", "doc_pages": "3, 4"}}
+        from google import genai
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "test-secret"}), patch.object(genai, "Client") as client:
+            client.return_value.__enter__.return_value.models.generate_content.return_value.text = json.dumps(
+                {"answer": "$2 [Source 2]", "grounded": True, "source_ids": [2]})
+            result = rag_core.generate("Coffee price?", [self.hit(), second])
+        self.assertEqual(result["sources"], [{
+            "citation": 2, "chunk_id": "b", "doc_title": "Cafe", "section": "Costs",
+            "score": 0.8, "text": "Coffee costs $2.", "pages": "3, 4",
+        }])
+
+    def test_source_without_pages_omits_pages(self):
+        self.assertNotIn("pages", rag_core.source(1, self.hit()))
+        hit = self.hit()
+        hit["meta"]["doc_pages"] = ""
+        self.assertNotIn("pages", rag_core.source(1, hit))
+
+    def test_grouped_citations_are_split(self):
+        for raw in ("[Source 1, Source 2]", "[Source 1, 2]", "[Sources 1 and 2]",
+                    "[source 1; Source 2]", "[Source ១, Source ២]"):
+            self.assertEqual(rag_core.normalize_citations(f"$5 {raw}។"), "$5 [Source 1] [Source 2]។")
+        self.assertEqual(rag_core.normalize_citations("Plain [Source 3]."), "Plain [Source 3].")
+
+    def test_grouped_citation_answer_is_accepted(self):
+        two = [self.hit(), dict(self.hit(), id="b")]
+        from google import genai
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "test-secret"}), patch.object(genai, "Client") as client:
+            client.return_value.__enter__.return_value.models.generate_content.return_value.text = json.dumps(
+                {"answer": "តម្លៃ $5 [Source 1, Source 2]។", "grounded": True, "source_ids": [1, 2]})
+            result = rag_core.generate("តម្លៃ VIP?", two)
+        self.assertEqual(result["answer"], "តម្លៃ $5 [Source 1] [Source 2]។")
+        self.assertEqual([s["citation"] for s in result["sources"]], [1, 2])
 
     def test_ungrounded_answer_has_no_sources(self):
         result = self.generate_result({"answer": "Made up", "grounded": False, "source_ids": []})
@@ -240,12 +277,22 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(self.client.post("/ask", json=body).status_code, 422)
 
     def test_ask_contract(self):
-        result = {"answer": "$30/year", "sources": [{"doc_title": "WERead", "section": "Pricing", "score": 0.8}]}
+        result = {"answer": "$30/year [Source 1]", "sources": [{
+            "citation": 1, "chunk_id": "a", "doc_title": "WERead", "section": "Pricing",
+            "score": 0.8, "text": "VIP costs $30/year.", "pages": "5, 6"}]}
         with patch.object(rag_core, "ask", return_value=result) as ask:
             response = self.client.post("/ask", json={"question": " VIP? "})
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response.json(), result)
             ask.assert_called_once_with("VIP?", 4)
+
+    def test_ask_omits_missing_pages(self):
+        result = {"answer": "Plan [Source 1]", "sources": [{
+            "citation": 1, "chunk_id": "r3", "doc_title": "Plan", "section": "Section01",
+            "score": 0.7, "text": "Text"}]}
+        with patch.object(rag_core, "ask", return_value=result):
+            source = self.client.post("/ask", json={"question": "Plan?"}).json()["sources"][0]
+        self.assertNotIn("pages", source)
 
     def test_readiness_prevents_requests(self):
         self.module.app.state.rag_ready = False
