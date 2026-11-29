@@ -44,9 +44,13 @@ class AskRequest(BaseModel):
 
 
 class Source(BaseModel):
+    citation: int
+    chunk_id: str
     doc_title: str
     section: str
     score: float
+    text: str
+    pages: str | None = None
 
 
 class AskResponse(BaseModel):
@@ -80,7 +84,7 @@ def ready():
     return {"status": "ready"}
 
 
-@app.post("/ask", response_model=AskResponse)
+@app.post("/ask", response_model=AskResponse, response_model_exclude_none=True)
 def ask(request: AskRequest):
     if not getattr(app.state, "rag_ready", False):
         raise HTTPException(503, "RAG is not ready. Run setup and indexing, then restart the server.")
