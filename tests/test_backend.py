@@ -1,8 +1,10 @@
 import json
+import hashlib
 import os
 from pathlib import Path
 import tempfile
 import unittest
+from uuid import uuid4
 from unittest.mock import patch
 
 import rag_core
@@ -33,7 +35,7 @@ class CoreTests(unittest.TestCase):
         self.write_rows()
         self.config = {
             "model": "BAAI/bge-m3", "threshold": 0.45,
-            "db": str(self.root / "db"), "collection": "test_sokha",
+            "db": str(self.root / "db"), "collection": "test_sokha_" + uuid4().hex,
             "gemini_model": "test-model", "origins": ["http://localhost:5173"],
         }
         for mocker in (
@@ -93,6 +95,78 @@ class CoreTests(unittest.TestCase):
         self.assertEqual(rag_core.index(), 1)
         self.assertEqual(rag_core.ready_collection().get(include=[])["ids"], ["a"])
 
+    def test_unchanged_index_skips_embedding_and_collection_replacement(self):
+        rag_core.index()
+        name = rag_core.ready_collection().name
+        with patch.object(rag_core, "encode") as encode:
+            rag_core.index()
+            encode.assert_not_called()
+        self.assertEqual(rag_core.ready_collection().name, name)
+
+    def test_only_changed_text_is_embedded(self):
+        rag_core.index()
+        self.rows[0]["text"] = "VIP now costs $40/year."
+        self.write_rows()
+        with patch.object(rag_core, "encode", wraps=rag_core.encode) as encode:
+            rag_core.index()
+        self.assertEqual(len(encode.call_args.args[0]), 1)
+        self.assertIn("$40", encode.call_args.args[0][0])
+
+    def test_failed_rebuild_keeps_working_index(self):
+        rag_core.index()
+        name = rag_core.ready_collection().name
+        self.rows[0]["text"] = "VIP updated"
+        self.write_rows()
+        with patch.object(rag_core, "encode", side_effect=RuntimeError("interrupted")):
+            with self.assertRaises(RuntimeError):
+                rag_core.index()
+        self.assertEqual(rag_core.ready_collection().name, name)
+        self.assertEqual(rag_core.retrieve("VIP")[0]["text"], "VIP costs $30/year.")
+
+    def test_search_still_works_while_replacement_is_embedding(self):
+        rag_core.index()
+        self.rows[0]["text"] = "VIP now costs $40/year."
+        self.write_rows()
+        original = rag_core.encode
+        def encode_during_rebuild(texts, query=False):
+            if not query:
+                self.assertIn("$30", rag_core.retrieve("VIP")[0]["text"])
+            return original(texts, query=query)
+        with patch.object(rag_core, "encode", side_effect=encode_during_rebuild):
+            rag_core.index()
+        self.assertIn("$40", rag_core.retrieve("VIP")[0]["text"])
+
+    def test_second_index_writer_is_rejected(self):
+        from filelock import FileLock
+        directory = Path(self.config["db"])
+        directory.mkdir(parents=True)
+        with FileLock(str(directory / (self.config["collection"] + ".index.lock"))):
+            with self.assertRaisesRegex(rag_core.RagError, "Another indexing process"):
+                rag_core.index()
+
+    def test_rollback_restores_previous_documents(self):
+        rag_core.index()
+        self.rows[0]["text"] = "VIP now costs $40/year."
+        self.write_rows()
+        rag_core.index()
+        self.assertIn("$40", rag_core.retrieve("VIP")[0]["text"])
+        rag_core.rollback_index(self.config, self.database_client())
+        self.assertIn("$30", rag_core.retrieve("VIP")[0]["text"])
+
+    def test_legacy_collection_still_serves_until_first_rebuild(self):
+        client = self.database_client()
+        collection = client.create_collection(
+            self.config["collection"], embedding_function=None,
+            metadata={"data_sha256": "legacy"},
+            configuration={"hnsw": {"space": "cosine"}},
+        )
+        collection.upsert(ids=["a"], embeddings=[[1.0, 0.0]],
+                          documents=[self.rows[0]["text"]], metadatas=[rag_core.metadata(self.rows[0])])
+        self.assertEqual(rag_core.ready_collection().name, self.config["collection"])
+        rag_core.index()
+        self.assertNotEqual(rag_core.ready_collection().name, self.config["collection"])
+        self.assertEqual(collection.count(), 1)
+
     def test_persistent_index_can_be_reopened(self):
         import chromadb
         client = chromadb.PersistentClient(path=str(self.root / "persistent"))
@@ -100,7 +174,7 @@ class CoreTests(unittest.TestCase):
         with patch.object(rag_core, "get_client", return_value=client):
             rag_core.index()
             reopened = chromadb.PersistentClient(path=str(self.root / "persistent"))
-            self.assertEqual(reopened.get_collection("test_sokha").count(), 2)
+            self.assertEqual(rag_core.active_collection(reopened, self.config["collection"]).count(), 2)
 
     def test_source_changes_do_not_change_stored_documents(self):
         rag_core.index()
@@ -187,7 +261,7 @@ class CoreTests(unittest.TestCase):
         self.assertEqual(set(result), {"answer", "sources"})
         self.assertEqual(len(result["sources"]), 1)
         self.assertEqual(set(result["sources"][0]),
-                         {"citation", "chunk_id", "doc_title", "section", "score", "text"})
+                         {"citation", "chunk_id", "doc_title", "section", "score", "text", "source_url"})
         self.assertEqual(result["sources"][0]["citation"], 1)
 
     def test_citation_number_is_kept_and_passage_returned(self):
@@ -201,6 +275,7 @@ class CoreTests(unittest.TestCase):
         self.assertEqual(result["sources"], [{
             "citation": 2, "chunk_id": "b", "doc_title": "Cafe", "section": "Costs",
             "score": 0.8, "text": "Coffee costs $2.", "pages": "3, 4",
+            "source_url": "/sources/b?sha256=" + hashlib.sha256(b"Coffee costs $2.").hexdigest(),
         }])
 
     def test_source_without_pages_omits_pages(self):
@@ -335,6 +410,33 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.headers["access-control-allow-origin"], headers["Origin"])
         headers["Origin"] = "https://untrusted.example"
         self.assertEqual(self.client.options("/ask", headers=headers).status_code, 400)
+
+    def test_busy_server_rejects_without_calling_provider(self):
+        from threading import BoundedSemaphore
+        self.module.app.state.ask_slots = slots = BoundedSemaphore(1)
+        slots.acquire()
+        try:
+            with patch.object(rag_core, "ask") as ask:
+                response = self.client.post("/ask", json={"question": "VIP?"})
+                ask.assert_not_called()
+            self.assertEqual(response.status_code, 503)
+            self.assertEqual(response.headers["Retry-After"], "2")
+            self.assertEqual(self.client.get("/health").status_code, 200)
+        finally:
+            slots.release()
+
+    def test_provider_failure_releases_request_slot(self):
+        from threading import BoundedSemaphore
+        self.module.app.state.ask_slots = BoundedSemaphore(1)
+        with patch.object(rag_core, "ask", side_effect=rag_core.GenerationError("Unavailable")):
+            self.assertEqual(self.client.post("/ask", json={"question": "VIP?"}).status_code, 502)
+        with patch.object(rag_core, "ask", return_value={"answer": "Answer", "sources": []}):
+            self.assertEqual(self.client.post("/ask", json={"question": "VIP?"}).status_code, 200)
+
+    def test_request_id_is_returned_and_exposed(self):
+        response = self.client.get("/health", headers={"Origin": "http://localhost:5173"})
+        self.assertEqual(len(response.headers["X-Request-ID"]), 32)
+        self.assertIn("X-Request-ID", response.headers["access-control-expose-headers"])
 
 
 if __name__ == "__main__":

@@ -1,4 +1,5 @@
 import os
+import builtins
 from types import ModuleType
 import unittest
 from unittest.mock import Mock, call, patch, sentinel
@@ -53,6 +54,27 @@ class ModelLoadingTests(unittest.TestCase):
         self.factory.side_effect = OSError("private diagnostic details")
         with self.assertRaisesRegex(rag_core.RagError, "internet connection and DNS") as caught:
             rag_core._load_model()
+        self.assertNotIn("private diagnostic", str(caught.exception))
+
+    def test_application_control_failure_explains_runtime_blocker(self):
+        original = builtins.__import__
+        def blocked_import(name, *args, **kwargs):
+            if name == "sentence_transformers":
+                raise ImportError("DLL load failed: An Application Control policy has blocked this file.")
+            return original(name, *args, **kwargs)
+        with patch("builtins.__import__", side_effect=blocked_import):
+            with self.assertRaisesRegex(rag_core.RagError, "Windows Application Control"):
+                rag_core._load_model()
+
+    def test_import_failure_does_not_expose_dependency_details(self):
+        original = builtins.__import__
+        def broken_import(name, *args, **kwargs):
+            if name == "sentence_transformers":
+                raise ImportError("private diagnostic details")
+            return original(name, *args, **kwargs)
+        with patch("builtins.__import__", side_effect=broken_import):
+            with self.assertRaisesRegex(rag_core.RagError, "check_setup.py") as caught:
+                rag_core._load_model()
         self.assertNotIn("private diagnostic", str(caught.exception))
 
 

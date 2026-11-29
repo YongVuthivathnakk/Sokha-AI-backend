@@ -1,10 +1,12 @@
 # Web API
-fastapi
-uvicorn
+fastapi==0.163.0
+uvicorn==0.54.0
+pydantic==2.14.3
 
 # RAG core
-sentence-transformers   # turns text into vectors (embeddings)
-huggingface-hub
-chromadb                # stores the vectors and searches them
-google-genai            # calls the Gemini LLM
-python-dotenv           # reads the secret API key from .env
+sentence-transformers==6.3.0
+huggingface-hub==2.4.0
+chromadb==1.5.9
+google-genai==3.3.0
+python-dotenv==1.2.4
+filelock==4.2.10

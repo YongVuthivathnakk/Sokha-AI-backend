@@ -42,3 +42,4 @@ htmlcov/
 # Local vector database (rebuilt with: python rag_core.py index)
 chroma_db/
 outputs/
+runtime/

@@ -1,5 +1,10 @@
 # Sokha-AI-backend
 
+Use Python 3.12. See [MAINTENANCE.md](MAINTENANCE.md) for the module map,
+dependency upgrades, index rollback, runtime limits, and frontend verification.
+See [FEATURES_API.md](FEATURES_API.md) for saved chats, follow-up questions, source
+lookup, document filters, protected text uploads and retry integration.
+
 ## Initial setup
 
 Create and activate a virtual environment:
@@ -18,7 +23,7 @@ On Windows, activate it with:
 Install the project dependencies:
 
 ```bash
-python -m pip install -r requirements.txt
+python -m pip install -r requirements.txt -c requirements-lock.txt
 ```
 
 Verify the local setup and data:
@@ -93,7 +98,9 @@ does not change the stored documents or call Gemini.
 
 Indexing prints `Indexed 93 chunks` for the current dataset. It does not call
 Gemini. Repeating it updates existing chunks and removes deleted chunks without
-duplicates. Reindex whenever data changes. Each model uses its own collection;
+duplicates. Unchanged inputs reuse stored embeddings. A replacement collection is
+validated before it becomes active; failed builds preserve the working index.
+Reindex whenever data changes. Each model uses its own collection family;
 restart the API after changing settings or rebuilding an unavailable index.
 
 Following the [Chroma tutorial](https://www.datacamp.com/tutorial/chromadb-tutorial-step-by-step-guide),
