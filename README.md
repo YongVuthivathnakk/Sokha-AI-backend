@@ -1,5 +1,10 @@
 # Sokha-AI-backend
 
+Use Python 3.12. See [MAINTENANCE.md](MAINTENANCE.md) for the module map,
+dependency upgrades, index rollback, runtime limits, and frontend verification.
+See [FEATURES_API.md](FEATURES_API.md) for saved chats, follow-up questions, source
+lookup, document filters, protected text uploads and retry integration.
+
 ## Initial setup
 
 Create and activate a virtual environment:
@@ -18,7 +23,7 @@ On Windows, activate it with:
 Install the project dependencies:
 
 ```bash
-python -m pip install -r requirements.txt
+python -m pip install -r requirements.txt -c requirements-lock.txt
 ```
 
 Verify the local setup and data:
@@ -95,7 +100,9 @@ does not change the stored documents or call Gemini.
 
 Indexing prints `Indexed 93 chunks` for the current dataset. It does not call
 Gemini. Repeating it updates existing chunks and removes deleted chunks without
-duplicates. Reindex whenever data changes. Each model uses its own collection;
+duplicates. Unchanged inputs reuse stored embeddings. A replacement collection is
+validated before it becomes active; failed builds preserve the working index.
+Reindex whenever data changes. Each model uses its own collection family;
 restart the API after changing settings or rebuilding an unavailable index.
 
 Following the [Chroma tutorial](https://www.datacamp.com/tutorial/chromadb-tutorial-step-by-step-guide),
@@ -224,7 +231,7 @@ retained-chunk hit rates, plus rejection of every off-topic evaluation question.
 Use `--min-hit-rate` and `--min-chunk-hit-rate` to change the acceptance targets.
 
 Verified on November 29, 2026, using BGE-M3, 93 chunks, `k=4`, and `MIN_SCORE=0.45`:
-56 automated tests pass. An API check using real embeddings and ChromaDB also
+96 automated tests pass (rerun December 21, 2026). An API check using real embeddings and ChromaDB also
 confirmed all three off-topic refusals without making Gemini calls.
 20/20 document hits, 18/20 exact-chunk hits, and 3/3 off-topic threshold refusals.
 The two chunk misses concern cafe pricing versus brands and WEBuy target customers.

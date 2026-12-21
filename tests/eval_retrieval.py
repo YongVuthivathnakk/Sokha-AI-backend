@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 import json
 from pathlib import Path
 import sys
+from time import perf_counter
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -30,8 +31,10 @@ def main():
     indexed_fingerprint = (rag_core.ready_collection().metadata or {}).get("data_sha256")
     results = []
     for case in cases:
+        started = perf_counter()
         hits = rag_core.retrieve(case["q"], args.k)
         item = {**case, "top_score": hits[0]["score"] if hits else None,
+                "retrieval_ms": round((perf_counter() - started) * 1000, 2),
                 "retrieved_ids": [h["id"] for h in hits]}
         expected = case.get("expected_doc")
         item["doc_hit"] = any(h["meta"]["doc_title"] == expected for h in hits) if expected else None
@@ -42,7 +45,7 @@ def main():
         )
         item["threshold_refusal"] = not retained
         if args.answers:
-            answer = rag_core.ask(case["q"], args.k)
+            answer = rag_core.generate(case["q"], retained) if retained else rag_core.no_answer(case["q"])
             item["answer"] = answer
             item["source_check"] = (
                 any(s["doc_title"] == expected for s in answer["sources"])
