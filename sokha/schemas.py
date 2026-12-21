@@ -1,4 +1,6 @@
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_serializer
 from uuid import UUID
 
 
@@ -9,6 +11,7 @@ class AskRequest(BaseModel):
     conversation_id: UUID | None = None
     request_id: UUID | None = None
     document_titles: list[str] | None = Field(default=None, min_length=1, max_length=5)
+    provider: Literal["gemini", "local"] = "gemini"
 
     @field_validator("document_titles")
     @classmethod
@@ -38,11 +41,27 @@ class Source(BaseModel):
     source_url: str | None = None
 
 
+class Timings(BaseModel):
+    # Demo only: how long each stage took. llm_seconds is None when the LLM was skipped.
+    retrieval_seconds: float
+    llm_seconds: float | None
+    total_seconds: float
+
+    @model_serializer(mode="wrap")
+    def keep_llm_null(self, handler):
+        # /ask drops None fields, but the frontend needs "llm_seconds": null.
+        data = handler(self)
+        data.setdefault("llm_seconds", self.llm_seconds)
+        return data
+
+
 class AskResponse(BaseModel):
     answer: str
     sources: list[Source]
     conversation_id: str | None = None
     message_id: str | None = None
+    provider: Literal["gemini", "local"] | None = None
+    timings: Timings | None = None
 
 
 class ConversationWrite(BaseModel):

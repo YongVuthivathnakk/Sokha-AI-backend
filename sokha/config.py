@@ -38,6 +38,8 @@ def load_settings(root):
         "app_db": str(root / os.getenv("APP_DB_PATH", "runtime/sokha.sqlite3")),
         "collection": "sokha_" + hashlib.sha256((model + ":v1").encode()).hexdigest()[:16],
         "gemini_model": gemini_model,
+        "local_model": os.getenv("LOCAL_MODEL", "qwen2.5:7b").strip(),
+        "local_url": os.getenv("LOCAL_LLM_URL", "http://localhost:11434").strip().rstrip("/"),
         "max_concurrent_requests": positive_integer("MAX_CONCURRENT_REQUESTS", 4, 64),
         "gemini_timeout_ms": positive_integer("GEMINI_TIMEOUT_MS", 30000, 120000),
         "embedding_batch_size": positive_integer("EMBEDDING_BATCH_SIZE", 8, 128),

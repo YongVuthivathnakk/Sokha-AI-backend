@@ -210,6 +210,32 @@ class FeatureTests(unittest.TestCase):
         self.assertEqual(prompt["context"], [])
         self.assertIn("never", SYSTEM_RULES.lower())
 
+    def test_saved_conversation_keeps_provider_and_timings(self):
+        headers = self.session()
+        cid = self.conversation(headers)
+        self.client.post("/ask", headers=headers, json={"question": "hello", "conversation_id": cid})
+        body = {"question": "VIP price?", "conversation_id": cid, "request_id": str(uuid4()),
+                "provider": "local"}
+        with patch.object(rag_core, "generate", return_value=self.answer()) as generate:
+            first = self.client.post("/ask", headers=headers, json=body)
+            replay = self.client.post("/ask", headers=headers, json=body)
+            generate.assert_called_once()
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(generate.call_args.args[2][0]["question"], "hello")  # history reaches the LLM
+        self.assertEqual(generate.call_args.args[3], "local")
+        self.assertEqual(first.json()["provider"], "local")
+        self.assertEqual(set(first.json()["timings"]), {"retrieval_seconds", "llm_seconds", "total_seconds"})
+        self.assertEqual(replay.json(), first.json())  # replayed answer keeps the original timings
+        # The same request_id with a different model is a different request.
+        self.assertEqual(self.client.post("/ask", headers=headers,
+                                          json={**body, "provider": "gemini"}).status_code, 409)
+
+    def test_greeting_reports_skipped_llm(self):
+        response = self.client.post("/ask", json={"question": "hello", "provider": "local"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["provider"], "local")
+        self.assertIsNone(response.json()["timings"]["llm_seconds"])  # null, not missing
+
     def test_document_filters_apply_before_retrieval(self):
         hits = rag_core.retrieve("VIP", document_titles=["Cafe"])
         self.assertEqual([h["id"] for h in hits], ["cafe"])

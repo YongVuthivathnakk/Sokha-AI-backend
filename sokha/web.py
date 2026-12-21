@@ -126,6 +126,8 @@ def ready():
 def ask(request: AskRequest, http_request: Request, x_session_token: str | None = Header(default=None)):
     store = turn_id = claimed_at = None
     history = []
+    started = perf_counter()
+    timings = {"retrieval_seconds": 0.0, "llm_seconds": None}
     if request.request_id is not None and request.conversation_id is None:
         raise HTTPException(422, "request_id requires a conversation_id.")
     if request.conversation_id is not None:
@@ -134,7 +136,8 @@ def ask(request: AskRequest, http_request: Request, x_session_token: str | None 
         conversation_id = request.conversation_id.hex
         request_id = (request.request_id or uuid4()).hex
         turn_id, cached, claimed_at = store.claim(owner, conversation_id, request_id, request.question,
-                                                {"k": request.k, "document_titles": request.document_titles})
+                                                {"k": request.k, "document_titles": request.document_titles,
+                                                 "provider": request.provider})
         http_request.state.conversation_id = conversation_id
         http_request.state.message_id = turn_id
         http_request.state.chat_request_id = request_id
@@ -152,10 +155,11 @@ def ask(request: AskRequest, http_request: Request, x_session_token: str | None 
             if not slots.acquire(blocking=False):
                 slots = None
                 raise HTTPException(503, "The assistant is busy. Please retry shortly.", headers={"Retry-After": "2"})
-            if history or request.document_titles:
-                result = rag_core.ask(request.question, request.k, history=history, document_titles=request.document_titles)
-            else:
-                result = rag_core.ask(request.question, request.k)
+            result = rag_core.ask(request.question, request.k, history=history,
+                                  document_titles=request.document_titles,
+                                  provider=request.provider, timings=timings)
+        timings["total_seconds"] = round(perf_counter() - started, 3)
+        result = {**result, "provider": request.provider, "timings": timings}
         if store is not None:
             result = {**result, "conversation_id": conversation_id, "message_id": turn_id}
             if not store.finish(turn_id, claimed_at, response=result):

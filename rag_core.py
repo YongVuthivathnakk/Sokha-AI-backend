@@ -1,6 +1,7 @@
 import argparse
 import json
 import sys
+import time
 from functools import lru_cache
 from pathlib import Path
 from threading import Lock
@@ -13,7 +14,7 @@ from sokha.errors import RagError, GenerationError
 from sokha.indexing import active_collection, build_index, rollback_index
 from sokha import generation
 from sokha.chat import greeting, followup_query
-from sokha.generation import SYSTEM_RULES, build_prompt, no_answer, normalize_citations, source
+from sokha.generation import PROVIDERS, SYSTEM_RULES, build_prompt, no_answer, normalize_citations, source
 
 ROOT = Path(__file__).resolve().parent
 MODEL_LOCK = Lock()
@@ -80,21 +81,35 @@ def retrieve(question: str, k: int = 4, document_titles=None):
     return search(question, k, ready_collection(), encode, document_titles)
 
 
-def generate(question, hits, history=None):
-    return generation.generate(question, hits, settings(), history)
+def generate(question, hits, history=None, provider="gemini"):
+    return generation.generate(question, hits, settings(), history, provider)
 
 
-def ask(question: str, k: int = 4, history=None, document_titles=None):
+def ask(question: str, k: int = 4, history=None, document_titles=None,
+        provider: str = "gemini", timings: dict | None = None):
+    """Answers a question. Pass a dict as `timings` to receive retrieval_seconds and llm_seconds
+    (llm_seconds is None when the LLM was skipped: greeting, or no passage passed MIN_SCORE)."""
     question = validate_question(question, k)
+    if provider not in PROVIDERS:
+        raise ValueError("provider must be 'gemini' or 'local'.")
+    timings = {} if timings is None else timings
+    timings["retrieval_seconds"] = 0.0
+    timings["llm_seconds"] = None
     welcome = greeting(question)
     if welcome is not None:
         return welcome
     query = followup_query(question, history)
+    started = time.perf_counter()
     results = retrieve(query, k, document_titles) if document_titles else retrieve(query, k)
+    timings["retrieval_seconds"] = round(time.perf_counter() - started, 3)
     hits = [hit for hit in results if hit["score"] >= settings()["threshold"]]
     if not hits:
         return no_answer(question)
-    return generate(question, hits, history) if history else generate(question, hits)
+    started = time.perf_counter()
+    try:
+        return generate(question, hits, history, provider)
+    finally:
+        timings["llm_seconds"] = round(time.perf_counter() - started, 3)
 
 
 def main():
@@ -108,6 +123,8 @@ def main():
         sub.add_argument("-k", type=int, default=4)
         if command == "retrieve":
             sub.add_argument("--html", action="store_true", help="Save a readable Khmer browser preview")
+        else:
+            sub.add_argument("--provider", choices=PROVIDERS, default="gemini")
     args = parser.parse_args()
     try:
         settings()
@@ -116,7 +133,8 @@ def main():
         elif args.command == "rollback":
             rollback_index(settings(), get_client())
         else:
-            result = retrieve(args.question, args.k) if args.command == "retrieve" else ask(args.question, args.k)
+            result = (retrieve(args.question, args.k) if args.command == "retrieve"
+                      else ask(args.question, args.k, provider=args.provider))
             if args.command == "retrieve" and args.html:
                 from retrieval_preview import write_preview
 
