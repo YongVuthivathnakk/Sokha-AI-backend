@@ -14,7 +14,7 @@ from sokha.errors import RagError, GenerationError
 from sokha.indexing import active_collection, build_index, rollback_index
 from sokha import generation
 from sokha.chat import greeting, followup_query
-from sokha.generation import PROVIDERS, SYSTEM_RULES, build_prompt, no_answer, normalize_citations, source
+from sokha.generation import PROVIDERS, SYSTEM_RULES, answer_language, build_prompt, no_answer, normalize_citations, source
 
 ROOT = Path(__file__).resolve().parent
 MODEL_LOCK = Lock()
@@ -76,9 +76,9 @@ def ready_collection():
     return active_collection(get_client(), settings()["collection"])
 
 
-def retrieve(question: str, k: int = 4, document_titles=None):
+def retrieve(question: str, k: int = 4, document_titles=None, timings=None):
     question = validate_question(question, k)
-    return search(question, k, ready_collection(), encode, document_titles)
+    return search(question, k, ready_collection(), encode, document_titles, timings)
 
 
 def generate(question, hits, history=None, provider="gemini"):
@@ -86,13 +86,17 @@ def generate(question, hits, history=None, provider="gemini"):
 
 
 def ask(question: str, k: int = 4, history=None, document_titles=None,
-        provider: str = "gemini", timings: dict | None = None):
-    """Answers a question. Pass a dict as `timings` to receive retrieval_seconds and llm_seconds
-    (llm_seconds is None when the LLM was skipped: greeting, or no passage passed MIN_SCORE)."""
+        provider: str = "gemini", timings: dict | None = None, stats: dict | None = None):
+    """Answers a question. Pass dicts to receive how each IR stage went (for the demo):
+    `timings`: embedding_seconds, search_seconds, retrieval_seconds (both together),
+    filter_seconds and llm_seconds (None when the LLM was skipped: greeting, or no passage
+    passed MIN_SCORE). `stats`: candidates (passages retrieved), kept (passed MIN_SCORE),
+    threshold and top_score."""
     question = validate_question(question, k)
     if provider not in PROVIDERS:
         raise ValueError("provider must be 'gemini' or 'local'.")
     timings = {} if timings is None else timings
+    stats = {} if stats is None else stats
     timings["retrieval_seconds"] = 0.0
     timings["llm_seconds"] = None
     welcome = greeting(question)
@@ -100,9 +104,15 @@ def ask(question: str, k: int = 4, history=None, document_titles=None,
         return welcome
     query = followup_query(question, history)
     started = time.perf_counter()
-    results = retrieve(query, k, document_titles) if document_titles else retrieve(query, k)
+    results = (retrieve(query, k, document_titles, timings=timings) if document_titles
+               else retrieve(query, k, timings=timings))
     timings["retrieval_seconds"] = round(time.perf_counter() - started, 3)
-    hits = [hit for hit in results if hit["score"] >= settings()["threshold"]]
+    started = time.perf_counter()
+    threshold = settings()["threshold"]
+    hits = [hit for hit in results if hit["score"] >= threshold]
+    timings["filter_seconds"] = round(time.perf_counter() - started, 4)
+    stats.update(candidates=len(results), kept=len(hits), threshold=threshold,
+                 top_score=round(max(hit["score"] for hit in results), 3) if results else None)
     if not hits:
         return no_answer(question)
     started = time.perf_counter()

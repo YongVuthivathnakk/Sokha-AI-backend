@@ -224,17 +224,46 @@ class FeatureTests(unittest.TestCase):
         self.assertEqual(generate.call_args.args[2][0]["question"], "hello")  # history reaches the LLM
         self.assertEqual(generate.call_args.args[3], "local")
         self.assertEqual(first.json()["provider"], "local")
-        self.assertEqual(set(first.json()["timings"]), {"retrieval_seconds", "llm_seconds", "total_seconds"})
+        self.assertEqual(set(first.json()["timings"]), {
+            "embedding_seconds", "search_seconds", "retrieval_seconds", "filter_seconds",
+            "llm_seconds", "total_seconds"})  # every IR stage is reported
+        stats = first.json()["retrieval"]
+        self.assertEqual(stats["threshold"], self.config["threshold"])
+        self.assertEqual(stats["candidates"], 2)  # both indexed passages were retrieved
+        self.assertLessEqual(stats["kept"], stats["candidates"])
         self.assertEqual(replay.json(), first.json())  # replayed answer keeps the original timings
         # The same request_id with a different model is a different request.
         self.assertEqual(self.client.post("/ask", headers=headers,
                                           json={**body, "provider": "gemini"}).status_code, 409)
+
+    def test_each_greeting_gets_its_own_reply(self):
+        from sokha.chat import greeting
+        self.assertTrue(greeting("hi")["answer"].startswith("Hi!"))
+        self.assertTrue(greeting("Hello!")["answer"].startswith("Hello!"))
+        self.assertNotEqual(greeting("hi")["answer"], greeting("hello")["answer"])
+        self.assertNotEqual(greeting("help")["answer"], greeting("hello")["answer"])
+        self.assertTrue(greeting("ជំរាបសួរ")["answer"].startswith("ជំរាបសួរ!"))
+        self.assertIsNone(greeting("hello, how much is VIP?"))  # a real question is searched
 
     def test_greeting_reports_skipped_llm(self):
         response = self.client.post("/ask", json={"question": "hello", "provider": "local"})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["provider"], "local")
         self.assertIsNone(response.json()["timings"]["llm_seconds"])  # null, not missing
+        self.assertNotIn("retrieval", response.json())  # a greeting searches nothing
+
+    def test_relevance_filter_counts_passages(self):
+        weak = {"id": "w", "text": "Other", "meta": {"doc_title": "X"}, "score": 0.2}
+        strong = {"id": "s", "text": "VIP costs $30/year.", "meta": {"doc_title": "WERead"}, "score": 0.81234}
+        timings, stats = {}, {}
+        with patch.object(rag_core, "retrieve", return_value=[strong, weak]), \
+                patch.object(rag_core, "generate", return_value=self.answer()):
+            rag_core.ask("VIP price?", timings=timings, stats=stats)
+        self.assertEqual(stats, {"candidates": 2, "kept": 1, "threshold": 0.45, "top_score": 0.812})
+        self.assertGreaterEqual(timings["filter_seconds"], 0)
+        with patch.object(rag_core, "retrieve", return_value=[weak]):
+            rag_core.ask("Unrelated?", timings=timings, stats=stats)
+        self.assertEqual((stats["kept"], timings["llm_seconds"]), (0, None))  # nothing passed: LLM skipped
 
     def test_document_filters_apply_before_retrieval(self):
         hits = rag_core.retrieve("VIP", document_titles=["Cafe"])
