@@ -224,7 +224,7 @@ retained-chunk hit rates, plus rejection of every off-topic evaluation question.
 Use `--min-hit-rate` and `--min-chunk-hit-rate` to change the acceptance targets.
 
 Verified on November 29, 2026, using BGE-M3, 93 chunks, `k=4`, and `MIN_SCORE=0.45`:
-44 automated tests pass. An API check using real embeddings and ChromaDB also
+56 automated tests pass. An API check using real embeddings and ChromaDB also
 confirmed all three off-topic refusals without making Gemini calls.
 20/20 document hits, 18/20 exact-chunk hits, and 3/3 off-topic threshold refusals.
 The two chunk misses concern cafe pricing versus brands and WEBuy target customers.
