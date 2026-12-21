@@ -6,6 +6,9 @@ import math
 import os
 import re
 import sys
+import time
+import urllib.error
+import urllib.request
 from functools import lru_cache
 from pathlib import Path
 from threading import Lock
@@ -59,6 +62,8 @@ def settings():
         "db": str(ROOT / os.getenv("CHROMA_PATH", "chroma_db")),
         "collection": "sokha_" + hashlib.sha256((model + ":v1").encode()).hexdigest()[:16],
         "gemini_model": os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip(),
+        "local_model": os.getenv("LOCAL_MODEL", "qwen2.5:7b").strip(),
+        "local_url": os.getenv("LOCAL_LLM_URL", "http://localhost:11434").strip().rstrip("/"),
         "origins": [s.strip() for s in os.getenv(
             "CORS_ORIGINS", "http://localhost:3000,http://localhost:5173"
         ).split(",") if s.strip()],
@@ -246,30 +251,86 @@ def source(citation, hit):
     return result
 
 
-def generate(question, hits):
+PROVIDERS = ("gemini", "local")
+ANSWER_SCHEMA = {
+    "type": "object", "properties": {
+        "answer": {"type": "string"}, "grounded": {"type": "boolean"},
+        "source_ids": {"type": "array", "items": {"type": "integer"}},
+    }, "required": ["answer", "grounded", "source_ids"],
+}
+
+
+def _gemini_text(question, hits):
     from google import genai
     from google.genai import types
 
-    config = settings()
     key = os.getenv("GEMINI_API_KEY", "").strip()
     if not key or key == "your-key-here":
         raise GenerationError("Set GEMINI_API_KEY in your local .env before asking questions.")
-    schema = {
-        "type": "object", "properties": {
-            "answer": {"type": "string"}, "grounded": {"type": "boolean"},
-            "source_ids": {"type": "array", "items": {"type": "integer"}},
-        }, "required": ["answer", "grounded", "source_ids"],
-    }
     try:
         with genai.Client(api_key=key, http_options=types.HttpOptions(timeout=30000)) as client:
             response = client.models.generate_content(
-                model=config["gemini_model"], contents=build_prompt(question, hits),
+                model=settings()["gemini_model"], contents=build_prompt(question, hits),
                 config=types.GenerateContentConfig(
                     system_instruction=SYSTEM_RULES, temperature=0,
-                    response_mime_type="application/json", response_json_schema=schema,
+                    response_mime_type="application/json", response_json_schema=ANSWER_SCHEMA,
                 ),
             )
-        result = json.loads(response.text or "")
+        return response.text or ""
+    except Exception as error:
+        code = getattr(error, "code", None)
+        if code == 404:
+            message = "Gemini model is unavailable. Set GEMINI_MODEL in .env to a model available to your account."
+        elif code == 429:
+            message = "Gemini quota or rate limit reached. Check your API quota and try again later."
+        elif code in {401, 403}:
+            message = "Gemini access was denied. Check GEMINI_API_KEY and its permissions in your local .env."
+        elif isinstance(code, int):
+            message = f"Gemini request failed (HTTP {code}). Check the key, model, and quota."
+        else:
+            message = "Gemini could not return an answer. Check the connection and provider availability."
+        logging.getLogger(__name__).warning("Gemini operation failed (%s).", type(error).__name__)
+        raise GenerationError(message) from None
+
+
+def _local_text(question, hits):
+    """Calls a local LLM served by Ollama (https://ollama.com) through its HTTP API."""
+    config = settings()
+    body = json.dumps({
+        "model": config["local_model"], "stream": False, "format": ANSWER_SCHEMA,
+        "options": {"temperature": 0},
+        "messages": [{"role": "system", "content": SYSTEM_RULES},
+                     {"role": "user", "content": build_prompt(question, hits)}],
+    }).encode()
+    request = urllib.request.Request(
+        config["local_url"] + "/api/chat", data=body, headers={"Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=180) as response:
+            return json.loads(response.read())["message"]["content"]
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            message = (f"Local model '{config['local_model']}' is not installed. "
+                       f"Run: ollama pull {config['local_model']}, or set LOCAL_MODEL in .env.")
+        else:
+            message = f"Local LLM request failed (HTTP {error.code}). Check the Ollama server logs."
+    except (urllib.error.URLError, ConnectionError):
+        message = f"Cannot reach the local LLM at {config['local_url']}. Start Ollama or set LOCAL_LLM_URL in .env."
+    except TimeoutError:
+        message = "The local LLM took too long to answer. Try a smaller LOCAL_MODEL."
+    except Exception as error:
+        logging.getLogger(__name__).warning("Local LLM operation failed (%s).", type(error).__name__)
+        message = "The local LLM returned an unreadable response. Try again."
+    raise GenerationError(message)
+
+
+def generate(question, hits, provider="gemini"):
+    if provider not in PROVIDERS:
+        raise ValueError("provider must be 'gemini' or 'local'.")
+    text = _gemini_text(question, hits) if provider == "gemini" else _local_text(question, hits)
+    name = "Gemini" if provider == "gemini" else "The local LLM"
+    try:
+        result = json.loads(text)
         if not isinstance(result, dict) or type(result.get("grounded")) is not bool:
             raise ValueError("Invalid grounding result")
         if not result["grounded"]:
@@ -282,31 +343,32 @@ def generate(question, hits):
         citations = {int(number) for number in re.findall(r"\[Source (\d+)\]", answer)}
         if citations != set(ids):
             raise ValueError("Answer citations do not match the source list")
-        return {"answer": answer.strip(), "sources": [
-            source(i, hits[i - 1]) for i in dict.fromkeys(ids)
-        ]}
-    except Exception as error:
-        code = getattr(error, "code", None)
-        if code == 404:
-            message = "Gemini model is unavailable. Set GEMINI_MODEL in .env to a model available to your account."
-        elif code == 429:
-            message = "Gemini quota or rate limit reached. Check your API quota and try again later."
-        elif code in {401, 403}:
-            message = "Gemini access was denied. Check GEMINI_API_KEY and its permissions in your local .env."
-        elif isinstance(code, int):
-            message = f"Gemini request failed (HTTP {code}). Check the key, model, and quota."
-        elif isinstance(error, (ValueError, TypeError, KeyError)):
-            message = "Gemini returned an invalid answer or source list. Try again."
-        else:
-            message = "Gemini could not return an answer. Check the connection and provider availability."
-        logging.getLogger(__name__).warning("Gemini operation failed (%s).", type(error).__name__)
-        raise GenerationError(message) from None
+    except (ValueError, TypeError, KeyError) as error:
+        logging.getLogger(__name__).warning("%s answer rejected (%s).", name, type(error).__name__)
+        raise GenerationError(f"{name} returned an invalid answer or source list. Try again.") from None
+    return {"answer": answer.strip(), "sources": [
+        source(i, hits[i - 1]) for i in dict.fromkeys(ids)
+    ]}
 
 
-def ask(question: str, k: int = 4):
+def ask(question: str, k: int = 4, provider: str = "gemini", timings: dict | None = None):
+    """Answers a question. Pass a dict as `timings` to receive retrieval_seconds and llm_seconds
+    (llm_seconds is None when no passage passed the threshold and the LLM was skipped)."""
     question = validate_question(question, k)
+    if provider not in PROVIDERS:
+        raise ValueError("provider must be 'gemini' or 'local'.")
+    timings = {} if timings is None else timings
+    started = time.perf_counter()
     hits = [hit for hit in retrieve(question, k) if hit["score"] >= settings()["threshold"]]
-    return generate(question, hits) if hits else no_answer(question)
+    timings["retrieval_seconds"] = round(time.perf_counter() - started, 3)
+    timings["llm_seconds"] = None
+    if not hits:
+        return no_answer(question)
+    started = time.perf_counter()
+    try:
+        return generate(question, hits, provider)
+    finally:
+        timings["llm_seconds"] = round(time.perf_counter() - started, 3)
 
 
 def main():
@@ -317,6 +379,8 @@ def main():
         sub = commands.add_parser(command)
         sub.add_argument("question")
         sub.add_argument("-k", type=int, default=4)
+        if command == "ask":
+            sub.add_argument("--provider", choices=PROVIDERS, default="gemini")
         if command == "retrieve":
             sub.add_argument("--html", action="store_true", help="Save a readable Khmer browser preview")
     args = parser.parse_args()
@@ -325,7 +389,8 @@ def main():
         if args.command == "index":
             index()
         else:
-            result = retrieve(args.question, args.k) if args.command == "retrieve" else ask(args.question, args.k)
+            result = (retrieve(args.question, args.k) if args.command == "retrieve"
+                      else ask(args.question, args.k, args.provider))
             if args.command == "retrieve" and args.html:
                 from retrieval_preview import write_preview
 

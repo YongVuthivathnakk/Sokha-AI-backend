@@ -1,10 +1,12 @@
 from contextlib import asynccontextmanager
 import logging
+import time
+from typing import Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_serializer
 
 import rag_core
 
@@ -32,6 +34,7 @@ class AskRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     question: str = Field(min_length=1, max_length=4000, strict=True)
     k: int = Field(default=4, ge=1, le=10, strict=True)
+    provider: Literal["gemini", "local"] = "gemini"
 
     @field_validator("question", mode="before")
     @classmethod
@@ -52,10 +55,27 @@ class Source(BaseModel):
     text: str
     pages: str | None = None
 
+    @model_serializer(mode="wrap")
+    def omit_missing_pages(self, handler):
+        # Leave "pages" out when unknown, but keep other nulls such as timings.llm_seconds.
+        data = handler(self)
+        if data.get("pages") is None:
+            data.pop("pages", None)
+        return data
+
+
+class Timings(BaseModel):
+    # Demo only: how long each stage took. llm_seconds is None when the LLM was skipped.
+    retrieval_seconds: float
+    llm_seconds: float | None
+    total_seconds: float
+
 
 class AskResponse(BaseModel):
     answer: str
     sources: list[Source]
+    provider: Literal["gemini", "local"]
+    timings: Timings
 
 
 @app.get("/")
@@ -84,12 +104,14 @@ def ready():
     return {"status": "ready"}
 
 
-@app.post("/ask", response_model=AskResponse, response_model_exclude_none=True)
+@app.post("/ask", response_model=AskResponse)
 def ask(request: AskRequest):
     if not getattr(app.state, "rag_ready", False):
         raise HTTPException(503, "RAG is not ready. Run setup and indexing, then restart the server.")
+    started = time.perf_counter()
+    timings = {}
     try:
-        return rag_core.ask(request.question, request.k)
+        result = rag_core.ask(request.question, request.k, request.provider, timings)
     except rag_core.GenerationError as error:
         raise HTTPException(502, str(error)) from None
     except rag_core.RagError as error:
@@ -98,3 +120,7 @@ def ask(request: AskRequest):
         raise HTTPException(422, str(error)) from None
     except Exception:
         raise HTTPException(503, "Document search is temporarily unavailable.") from None
+    timings.setdefault("retrieval_seconds", 0.0)
+    timings.setdefault("llm_seconds", None)
+    timings["total_seconds"] = round(time.perf_counter() - started, 3)
+    return {**result, "provider": request.provider, "timings": timings}
