@@ -24,7 +24,14 @@ If the context does not answer the question, set grounded=false, answer to a sho
 statement that you do not have this information, and source_ids=[].
 Otherwise set grounded=true, give a concise answer citing [Source N], and include
 only the source numbers actually used in source_ids. Do not invent sources or facts.
+Write every citation as its own marker with ASCII digits, e.g. [Source 1] [Source 2];
+never combine numbers in one bracket such as [Source 1, Source 2] or [Source 1, 2].
 """
+# Matches one bracket holding one or more source numbers: [Source 1], [Source 1, Source 2],
+# [Sources 1, 2], [Source 1; 2], [Source ១] (Khmer digits). \d matches any Unicode digit.
+CITATION_GROUP = re.compile(
+    r"\[\s*Sources?\s*(\d+(?:\s*(?:,|;|&|and)\s*(?:Sources?\s*)?\d+)*)\s*\]", re.IGNORECASE
+)
 
 
 class RagError(RuntimeError):
@@ -221,6 +228,29 @@ def no_answer(question):
             else "I don't have this information in the documents.", "sources": []}
 
 
+def normalize_citations(answer):
+    """Rewrite grouped or non-ASCII markers as separate [Source N] markers with ASCII digits,
+    the only form the citation check and the frontend's clickable citations understand."""
+    return CITATION_GROUP.sub(
+        lambda match: " ".join(f"[Source {int(n)}]" for n in re.findall(r"\d+", match.group(1))),
+        answer,
+    )
+
+
+def source(citation, hit):
+    """One cited passage. `citation` is the N of [Source N] in the answer, so it is never renumbered."""
+    result = {
+        "citation": citation, "chunk_id": hit["id"],
+        "doc_title": hit["meta"]["doc_title"],
+        "section": str(hit["meta"].get("section", "")),
+        "score": hit["score"], "text": hit["text"],
+    }
+    pages = hit["meta"].get("doc_pages")
+    if pages not in (None, ""):
+        result["pages"] = str(pages)
+    return result
+
+
 PROVIDERS = ("gemini", "local")
 ANSWER_SCHEMA = {
     "type": "object", "properties": {
@@ -309,6 +339,7 @@ def generate(question, hits, provider="gemini"):
         if (not isinstance(answer, str) or not answer.strip() or not isinstance(ids, list)
                 or not ids or any(type(i) is not int or not 1 <= i <= len(hits) for i in ids)):
             raise ValueError("Invalid answer or citations")
+        answer = normalize_citations(answer)
         citations = {int(number) for number in re.findall(r"\[Source (\d+)\]", answer)}
         if citations != set(ids):
             raise ValueError("Answer citations do not match the source list")
@@ -316,10 +347,7 @@ def generate(question, hits, provider="gemini"):
         logging.getLogger(__name__).warning("%s answer rejected (%s).", name, type(error).__name__)
         raise GenerationError(f"{name} returned an invalid answer or source list. Try again.") from None
     return {"answer": answer.strip(), "sources": [
-        {"doc_title": hits[i - 1]["meta"]["doc_title"],
-         "section": str(hits[i - 1]["meta"].get("section", "")),
-         "score": hits[i - 1]["score"]}
-        for i in dict.fromkeys(ids)
+        source(i, hits[i - 1]) for i in dict.fromkeys(ids)
     ]}
 
 

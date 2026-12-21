@@ -6,7 +6,7 @@ from typing import Literal
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_serializer
 
 import rag_core
 
@@ -47,9 +47,21 @@ class AskRequest(BaseModel):
 
 
 class Source(BaseModel):
+    citation: int
+    chunk_id: str
     doc_title: str
     section: str
     score: float
+    text: str
+    pages: str | None = None
+
+    @model_serializer(mode="wrap")
+    def omit_missing_pages(self, handler):
+        # Leave "pages" out when unknown, but keep other nulls such as timings.llm_seconds.
+        data = handler(self)
+        if data.get("pages") is None:
+            data.pop("pages", None)
+        return data
 
 
 class Timings(BaseModel):
