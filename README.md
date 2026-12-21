@@ -56,6 +56,8 @@ The local embedding model below is used only to search your documents.
 | Setting | Default | Purpose |
 |---|---|---|
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini model available to your account |
+| `LOCAL_MODEL` | `qwen2.5:7b` | Ollama model used when a request picks `"provider":"local"` |
+| `LOCAL_LLM_URL` | `http://localhost:11434` | Address of the Ollama server |
 | `EMBEDDING_MODEL` | `BAAI/bge-m3` | Multilingual document search |
 | `CHROMA_PATH` | `chroma_db` | Local search database |
 | `MIN_SCORE` | `0.45` | Minimum cosine similarity to send a source to Gemini |
@@ -140,8 +142,13 @@ If setup is incomplete, health checks remain available and questions return 503.
 Request:
 
 ```json
-{"question":"How much is WERead VIP per year?","k":4}
+{"question":"How much is WERead VIP per year?","k":4,"provider":"gemini"}
 ```
+
+`provider` is optional: `"gemini"` (default) or `"local"`. The local option calls
+an Ollama server (`LOCAL_LLM_URL`, default `http://localhost:11434`) with the model
+in `LOCAL_MODEL` (default `qwen2.5:7b`). Install Ollama and run
+`ollama pull qwen2.5:7b` first. From the CLI: `python rag_core.py ask "..." --provider local`.
 
 Response format (illustrative scores):
 
@@ -150,17 +157,22 @@ Response format (illustrative scores):
   "answer": "WERead VIP costs $30 per year [Source 1].",
   "sources": [
     {"doc_title":"WERead Business Plan (English)","section":"Project Overview, Problem, Advantage & Pricing","score":0.8}
-  ]
+  ],
+  "provider": "gemini",
+  "timings": {"retrieval_seconds": 0.412, "llm_seconds": 1.873, "total_seconds": 2.29}
 }
 ```
+
+`timings` is for demos: it shows how long document retrieval and the LLM took.
+`llm_seconds` is `null` when no passage passed `MIN_SCORE` and the LLM was skipped.
 
 `k` is optional and must be an integer from 1 to 10. Questions must contain
 1–4000 characters after trimming. Missing information returns a short answer in
 English or Khmer with an empty sources list. Gemini decides whether the context
 supports an answer; this reduces invented answers but does not eliminate them.
 
-Invalid requests return 422, unavailable search returns 503, and Gemini failures
-return 502 with a short error. `/ready` checks search readiness, not API-key validity.
+Invalid requests return 422, unavailable search returns 503, and LLM (Gemini or
+local) failures return 502 with a short error. `/ready` checks search readiness, not API-key validity.
 
 Set `CORS_ORIGINS` to Pranha's actual frontend origin (scheme, host, and port).
 The API has no authentication or rate limiting; deploy behind access controls
