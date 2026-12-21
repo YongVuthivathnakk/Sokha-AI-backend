@@ -55,18 +55,24 @@ GEMINI_MODEL=gemini-3.5-flash-lite
 ```
 
 If `.env` already exists, update its `GEMINI_MODEL` setting too. Never commit or
-share `.env`. Gemini runs through Google's API; no local generation model is needed.
+share `.env`. Gemini runs through Google's API. A local generation model (Qwen via
+Ollama) is needed only if you choose the local option; see the API contract below.
 The local embedding model below is used only to search your documents.
 
 | Setting | Default | Purpose |
 |---|---|---|
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini model available to your account |
-| `LOCAL_MODEL` | `qwen2.5:7b` | Ollama model used when a request picks `"provider":"local"` |
+| `LOCAL_MODEL` | `qwen3.5:4b` | Ollama model used when a request picks `"provider":"local"` |
 | `LOCAL_LLM_URL` | `http://localhost:11434` | Address of the Ollama server |
 | `EMBEDDING_MODEL` | `BAAI/bge-m3` | Multilingual document search |
 | `CHROMA_PATH` | `chroma_db` | Local search database |
-| `MIN_SCORE` | `0.45` | Minimum cosine similarity to send a source to Gemini |
+| `MIN_SCORE` | `0.45` | Minimum cosine similarity to send a source to the LLM |
 | `CORS_ORIGINS` | `http://localhost:3000,http://localhost:5173` | Comma-separated frontend origins |
+| `MAX_CONCURRENT_REQUESTS` | `4` | Questions answered at the same time (1–64) |
+| `GEMINI_TIMEOUT_MS` | `30000` | Gemini request timeout (up to 120000) |
+| `EMBEDDING_BATCH_SIZE` | `8` | Chunks embedded per batch while indexing (1–128) |
+| `APP_DB_PATH` | `runtime/sokha.sqlite3` | SQLite file for sessions, saved conversations and uploaded documents |
+| `ADMIN_API_KEY` | empty | Enables `/admin/*` document uploads; leave empty to keep them disabled |
 
 The first embedding-model download is large (about 2 GB for BGE-M3).
 Once downloaded, the backend loads the cached model directly without contacting
@@ -136,7 +142,11 @@ the import before the dataset is written.
 ## API contract
 
 Both `uvicorn main:app --reload` and `uvicorn api:app --reload` work.
-The embedding model loads once at startup when a current index is available.
+The embedding model loads once at startup when a current index is available, and
+embeds one warm-up text so the first question does not pay the GPU warm-up (about
+0.6 s on Apple Silicon). After that a question usually embeds in about 20–60 ms;
+after the backend has been idle while memory is busy it can take longer (0.47 s in
+the example below, several seconds if it was swapped out).
 If setup is incomplete, health checks remain available and questions return 503.
 
 | Endpoint | Purpose |
@@ -154,24 +164,77 @@ Request:
 
 `provider` is optional: `"gemini"` (default) or `"local"`. The local option calls
 an Ollama server (`LOCAL_LLM_URL`, default `http://localhost:11434`) with the model
-in `LOCAL_MODEL` (default `qwen2.5:7b`). Install Ollama and run
-`ollama pull qwen2.5:7b` first. From the CLI: `python rag_core.py ask "..." --provider local`.
+in `LOCAL_MODEL` (default `qwen3.5:4b`). Install Ollama and run
+`ollama pull qwen3.5:4b` first. From the CLI: `python rag_core.py ask "..." --provider local`.
 
-Response format (illustrative scores):
+The backend sends `"think": false` to Ollama. Qwen3.5 is a "thinking" model: with
+thinking on, it sometimes reasoned until it hit its length limit and returned an empty
+answer after 75–90 s (shown as "returned an invalid answer"). With thinking off it
+answers in about 2–5 s. If an answer is still cut off, the error says so.
+
+Qwen (about 4–5 GB) and BGE-M3 (about 2.3 GB) together use a lot of memory. On a
+16 GB Mac, macOS may move the idle backend to swap, and the next question's
+embedding then takes seconds instead of milliseconds. Run `ollama stop qwen3.5:4b`
+when you only use Gemini, especially before a demo.
+
+Response format (real response, passage text shortened):
 
 ```json
 {
-  "answer": "WERead VIP costs $30 per year [Source 1].",
+  "answer": "WERead VIP is $30 per year [Source 1] [Source 2].",
   "sources": [
-    {"doc_title":"WERead Business Plan (English)","section":"Project Overview, Problem, Advantage & Pricing","score":0.8}
+    {
+      "citation": 1,
+      "chunk_id": "weread_agent_guide_chunk_004",
+      "doc_title": "ផែនការអាជីវកម្ម WERead",
+      "section": "តម្លៃសមាជិកភាព ការបែងចែកប្រាក់ចំណេញ និងប្រភេទភ្នាក់ងារ",
+      "score": 0.699,
+      "text": "តម្លៃសមាជិកភាព៖ កាត VIP (មួយខែ $5, មួយឆ្...",
+      "pages": "6, 7, 8",
+      "source_url": "/sources/weread_agent_guide_chunk_004?sha256=c552e18c..."
+    },
+    {
+      "citation": 2,
+      "chunk_id": "weread_bp_en_chunk_004",
+      "doc_title": "WERead Business Plan (English)",
+      "section": "Project Overview, Problem, Advantage & Pricing",
+      "score": 0.685,
+      "text": "Project: WERead Asia is a subscription-b...",
+      "pages": "5, 6",
+      "source_url": "/sources/weread_bp_en_chunk_004?sha256=a07e04a4..."
+    }
   ],
   "provider": "gemini",
-  "timings": {"retrieval_seconds": 0.412, "llm_seconds": 1.873, "total_seconds": 2.29}
+  "timings": {
+    "embedding_seconds": 0.4731,
+    "search_seconds": 0.0054,
+    "retrieval_seconds": 0.494,
+    "filter_seconds": 0.0,
+    "llm_seconds": 1.041,
+    "total_seconds": 1.535
+  },
+  "retrieval": {"candidates": 4, "kept": 4, "threshold": 0.45, "top_score": 0.699}
 }
 ```
 
-`timings` is for demos: it shows how long document retrieval and the LLM took.
-`llm_seconds` is `null` when no passage passed `MIN_SCORE` and the LLM was skipped.
+Each source's `citation` is the N of `[Source N]` in the answer; it is never
+renumbered. `pages` is left out when a document has no page numbers.
+
+`timings` is for demos and shows each IR stage (the frontend's "IR pipeline" dropdown):
+
+| Field | Stage |
+|---|---|
+| `embedding_seconds` | Question → BGE-M3 vector |
+| `search_seconds` | Chroma top-k cosine-similarity search |
+| `retrieval_seconds` | Embedding + search together |
+| `filter_seconds` | Dropping passages below `MIN_SCORE` |
+| `llm_seconds` | Answer generation; `null` when no passage passed `MIN_SCORE` and the LLM was skipped |
+| `total_seconds` | The whole request |
+
+`retrieval` reports the relevance filter: how many passages were retrieved
+(`candidates`), how many passed the threshold (`kept`), the `threshold`, and the
+best similarity score (`top_score`). It is left out for greetings and other
+questions answered without a search.
 
 `k` is optional and must be an integer from 1 to 10. Questions must contain
 1–4000 characters after trimming. Missing information returns a short answer in
@@ -231,7 +294,7 @@ retained-chunk hit rates, plus rejection of every off-topic evaluation question.
 Use `--min-hit-rate` and `--min-chunk-hit-rate` to change the acceptance targets.
 
 Verified on November 29, 2026, using BGE-M3, 93 chunks, `k=4`, and `MIN_SCORE=0.45`:
-96 automated tests pass (rerun December 21, 2026). An API check using real embeddings and ChromaDB also
+99 automated tests pass (rerun December 22, 2026). An API check using real embeddings and ChromaDB also
 confirmed all three off-topic refusals without making Gemini calls.
 20/20 document hits, 18/20 exact-chunk hits, and 3/3 off-topic threshold refusals.
 The two chunk misses concern cafe pricing versus brands and WEBuy target customers.

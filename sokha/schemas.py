@@ -43,9 +43,13 @@ class Source(BaseModel):
 
 class Timings(BaseModel):
     # Demo only: how long each stage took. llm_seconds is None when the LLM was skipped.
+    # retrieval_seconds = embedding_seconds + search_seconds (+ a little overhead).
     retrieval_seconds: float
     llm_seconds: float | None
     total_seconds: float
+    embedding_seconds: float | None = None
+    search_seconds: float | None = None
+    filter_seconds: float | None = None
 
     @model_serializer(mode="wrap")
     def keep_llm_null(self, handler):
@@ -55,6 +59,14 @@ class Timings(BaseModel):
         return data
 
 
+class RetrievalStats(BaseModel):
+    # Demo only: what the relevance filter did with the retrieved passages.
+    candidates: int
+    kept: int
+    threshold: float
+    top_score: float | None = None
+
+
 class AskResponse(BaseModel):
     answer: str
     sources: list[Source]
@@ -62,6 +74,7 @@ class AskResponse(BaseModel):
     message_id: str | None = None
     provider: Literal["gemini", "local"] | None = None
     timings: Timings | None = None
+    retrieval: RetrievalStats | None = None
 
 
 class ConversationWrite(BaseModel):

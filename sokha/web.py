@@ -27,6 +27,8 @@ async def lifespan(app):
     try:
         rag_core.ready_collection()
         rag_core.get_model()
+        # The first encode on a GPU (Apple MPS) is slow (~0.6 s); do it now, not on the first question.
+        rag_core.encode(["warm up"], query=True)
         app.state.rag_ready = True
     except rag_core.RagError as error:
         logging.getLogger(__name__).warning("RAG unavailable: %s", error)
@@ -128,6 +130,7 @@ def ask(request: AskRequest, http_request: Request, x_session_token: str | None 
     history = []
     started = perf_counter()
     timings = {"retrieval_seconds": 0.0, "llm_seconds": None}
+    stats = {}
     if request.request_id is not None and request.conversation_id is None:
         raise HTTPException(422, "request_id requires a conversation_id.")
     if request.conversation_id is not None:
@@ -157,9 +160,10 @@ def ask(request: AskRequest, http_request: Request, x_session_token: str | None 
                 raise HTTPException(503, "The assistant is busy. Please retry shortly.", headers={"Retry-After": "2"})
             result = rag_core.ask(request.question, request.k, history=history,
                                   document_titles=request.document_titles,
-                                  provider=request.provider, timings=timings)
+                                  provider=request.provider, timings=timings, stats=stats)
         timings["total_seconds"] = round(perf_counter() - started, 3)
-        result = {**result, "provider": request.provider, "timings": timings}
+        result = {**result, "provider": request.provider, "timings": timings,
+                  **({"retrieval": stats} if stats else {})}
         if store is not None:
             result = {**result, "conversation_id": conversation_id, "message_id": turn_id}
             if not store.finish(turn_id, claimed_at, response=result):

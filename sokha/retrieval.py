@@ -12,7 +12,9 @@ def validate_question(question, k):
     return question.strip()
 
 
-def search(question, k, collection, encode, document_titles=None):
+def search(question, k, collection, encode, document_titles=None, timings=None):
+    """Dense retrieval: embed the query, then find the k nearest passages (cosine, HNSW).
+    Pass a dict as `timings` to receive embedding_seconds and search_seconds."""
     filters = {"where": {"doc_title": {"$in": document_titles}}} if document_titles else {}
     started = perf_counter()
     vectors = encode([question], query=True)
@@ -22,10 +24,13 @@ def search(question, k, collection, encode, document_titles=None):
         include=["documents", "metadatas", "distances"],
         **filters,
     )
+    searched = perf_counter()
     logging.getLogger(__name__).debug(
-        "embedding_ms=%.1f search_ms=%.1f",
-        (embedded - started) * 1000, (perf_counter() - embedded) * 1000,
+        "embedding_ms=%.1f search_ms=%.1f", (embedded - started) * 1000, (searched - embedded) * 1000,
     )
+    if timings is not None:
+        timings["embedding_seconds"] = round(embedded - started, 4)
+        timings["search_seconds"] = round(searched - embedded, 4)
     return [
         {"id": chunk_id, "text": text, "meta": meta, "score": float(1 - distance)}
         for chunk_id, text, meta, distance in zip(
